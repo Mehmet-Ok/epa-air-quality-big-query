@@ -29,9 +29,6 @@ tags:
 materialization:
   type: table
 
-depends:
-  - raw.download_epa
-
 columns:
   - name: site_id
     type: STRING
