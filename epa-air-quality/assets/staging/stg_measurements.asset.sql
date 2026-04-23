@@ -1,8 +1,8 @@
 /* @bruin
 
 name: staging.stg_measurements
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   Staging layer for EPA Air Quality System (AQS) annual concentration measurements, covering 2019-2023 data for five major criteria pollutants regulated under the Clean Air Act.
 
@@ -34,7 +34,7 @@ depends:
 
 columns:
   - name: site_id
-    type: VARCHAR
+    type: STRING
     description: |
       Composite primary key constructed as 'state_county_site' using EPA standardized location codes.
       Format: zero-padded 2-digit state + 3-digit county + 4-digit site number (e.g., '06_037_1103').
@@ -42,36 +42,36 @@ columns:
     checks:
       - name: not_null
   - name: state_name
-    type: VARCHAR
+    type: STRING
     description: |
       US state name as provided in EPA AQS data. Used for geographic analysis and state-level aggregations
       in downstream mart tables. Trimmed to remove leading/trailing whitespace from source data.
   - name: county_name
-    type: VARCHAR
+    type: STRING
     description: |
       County name within the state where the monitoring site is located. Essential for local air quality
       assessments and county-level regulatory compliance reporting. May include special districts or parishes
       depending on state administrative structure.
   - name: site_num
-    type: VARCHAR
+    type: STRING
     description: |
       EPA monitoring site number (4-digit, zero-padded). Unique within a state-county combination.
       Represents the specific monitoring station location and remains consistent across years for
       temporal trend analysis. Does not change if monitoring equipment is upgraded or replaced.
   - name: latitude
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Monitoring site latitude in decimal degrees (WGS84 datum). Used for spatial analysis, mapping,
       and proximity calculations. May be null for sites with incomplete geographic metadata.
       Coordinates can shift slightly over time if monitoring equipment is relocated within the same site designation.
   - name: longitude
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Monitoring site longitude in decimal degrees (WGS84 datum). Used for spatial analysis and geographic
       visualization of air quality data. May be null for sites with incomplete geographic metadata.
       Negative values represent western hemisphere locations (all US monitoring sites).
   - name: pollutant
-    type: VARCHAR
+    type: STRING
     description: |
       Standardized pollutant identifier normalized from EPA's verbose parameter names to short codes.
       Covers the five major criteria pollutants: PM2.5 (fine particulate matter), Ozone (ground-level ozone),
@@ -87,13 +87,13 @@ columns:
           - NO2
           - SO2
   - name: parameter_name
-    type: VARCHAR
+    type: STRING
     description: |
       Original EPA parameter name from source AQS data (e.g., 'PM2.5 - Local Conditions', 'Carbon monoxide').
       Preserved for traceability back to EPA's official parameter definitions and regulatory documentation.
       Essential for data lineage auditing and ensuring compliance with EPA reporting standards.
   - name: mean_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Annual arithmetic mean concentration for the pollutant at this monitoring site. Represents the primary
       air quality metric used for regulatory compliance and health impact assessments. Units vary by pollutant
@@ -102,13 +102,13 @@ columns:
       - name: not_null
       - name: non_negative
   - name: unit
-    type: VARCHAR
+    type: STRING
     description: |
       Unit of measurement for the concentration value. Standardized EPA units include 'Micrograms/cubic meter (LC)'
       for particulate matter (PM2.5) and 'Parts per million' for gaseous pollutants (Ozone, CO, NO2, SO2).
       Critical for proper interpretation and comparison of concentration levels across different pollutant types.
   - name: year
-    type: INTEGER
+    type: INT64
     description: |
       Calendar year of the annual measurement (2019-2023 range). Represents the EPA AQS annual reporting
       period used for regulatory compliance monitoring. Essential dimension for temporal trend analysis
@@ -116,7 +116,7 @@ columns:
     checks:
       - name: not_null
   - name: poc
-    type: INTEGER
+    type: INT64
     description: |-
       Parameter Occurrence Code - EPA's identifier for distinguishing between multiple monitoring instruments
       measuring the same pollutant at a single site. Integer values (1, 2, 3, etc.) represent different
@@ -127,41 +127,41 @@ columns:
 
 SELECT
     -- Composite site key
-    LPAD(CAST("State Code" AS VARCHAR), 2, '0')
-        || '_' || LPAD(CAST("County Code" AS VARCHAR), 3, '0')
-        || '_' || LPAD(CAST("Site Num" AS VARCHAR), 4, '0')               AS site_id,
+    LPAD(CAST(`State Code` AS STRING), 2, '0')
+        || '_' || LPAD(CAST(`County Code` AS STRING), 3, '0')
+        || '_' || LPAD(CAST(`Site Num` AS STRING), 4, '0')                AS site_id,
 
-    TRIM("State Name")                                                      AS state_name,
-    TRIM("County Name")                                                     AS county_name,
-    LPAD(CAST("Site Num" AS VARCHAR), 4, '0')                              AS site_num,
+    TRIM(`State Name`)                                                      AS state_name,
+    TRIM(`County Name`)                                                     AS county_name,
+    LPAD(CAST(`Site Num` AS STRING), 4, '0')                               AS site_num,
 
-    TRY_CAST("Latitude"  AS DOUBLE)                                        AS latitude,
-    TRY_CAST("Longitude" AS DOUBLE)                                        AS longitude,
+    SAFE_CAST(`Latitude`  AS FLOAT64)                                      AS latitude,
+    SAFE_CAST(`Longitude` AS FLOAT64)                                      AS longitude,
 
     -- Normalize pollutant names to short labels
-    CASE TRIM("Parameter Name")
+    CASE TRIM(`Parameter Name`)
         WHEN 'PM2.5 - Local Conditions' THEN 'PM2.5'
         WHEN 'Ozone'                    THEN 'Ozone'
         WHEN 'Carbon monoxide'          THEN 'CO'
         WHEN 'Nitrogen dioxide (NO2)'   THEN 'NO2'
         WHEN 'Sulfur dioxide'           THEN 'SO2'
-        ELSE TRIM("Parameter Name")
+        ELSE TRIM(`Parameter Name`)
     END                                                                     AS pollutant,
 
-    TRIM("Parameter Name")                                                  AS parameter_name,
+    TRIM(`Parameter Name`)                                                  AS parameter_name,
 
-    TRY_CAST("Arithmetic Mean" AS DOUBLE)                                  AS mean_value,
-    TRIM("Units of Measure")                                               AS unit,
-    CAST("Year" AS INTEGER)                                                AS year,
-    CAST("POC" AS INTEGER)                                                 AS poc
+    SAFE_CAST(`Arithmetic Mean` AS FLOAT64)                                AS mean_value,
+    TRIM(`Units of Measure`)                                               AS unit,
+    CAST(`Year` AS INT64)                                                  AS year,
+    CAST(`POC` AS INT64)                                                   AS poc
 
 FROM raw.epa_combined
 
 WHERE
-    "Arithmetic Mean" IS NOT NULL
-    AND TRY_CAST("Arithmetic Mean" AS DOUBLE) >= 0
-    AND "Year" IS NOT NULL
-    AND "Parameter Name" IN (
+    `Arithmetic Mean` IS NOT NULL
+    AND SAFE_CAST(`Arithmetic Mean` AS FLOAT64) >= 0
+    AND `Year` IS NOT NULL
+    AND `Parameter Name` IN (
         'PM2.5 - Local Conditions',
         'Ozone',
         'Carbon monoxide',

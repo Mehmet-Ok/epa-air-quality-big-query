@@ -9,7 +9,6 @@ import os
 import time
 import zipfile
 
-import duckdb
 import pandas as pd
 import requests
 from requests.adapters import HTTPAdapter
@@ -88,30 +87,30 @@ for year in YEARS:
 combined = pd.concat(frames, ignore_index=True)
 print(f"Combined dataset: {len(combined):,} rows")
 
-# Write directly to MotherDuck
-print("BRUIN_VARS:", os.environ.get("BRUIN_VARS"))
-print("BRUIN_VARS_SCHEMA:", os.environ.get("BRUIN_VARS_SCHEMA"))
-print("BRUIN_VAULT_PATH:", os.environ.get("BRUIN_VAULT_PATH"))
+# Write to BigQuery
+import yaml
+from google.cloud import bigquery
+from google.oauth2 import service_account
 
-token = os.environ.get("MOTHERDUCK_TOKEN")
-if not token:
-    # Fall back to reading from .bruin.yml (local dev)
-    import yaml
-    bruin_yml = os.path.join(os.path.dirname(__file__), "..", "..", "..", ".bruin.yml")
-    if os.path.exists(bruin_yml):
-        with open(bruin_yml) as f:
-            config = yaml.safe_load(f)
-        conns = config.get("environments", {}).get("default", {}).get("connections", {}).get("motherduck", [])
-        if conns:
-            configured_token = conns[0].get("token", "")
-            expanded_token = os.path.expandvars(configured_token)
-            if expanded_token and expanded_token != configured_token:
-                token = expanded_token
-if not token:
-    raise KeyError("MotherDuck token not found. Set MOTHERDUCK_TOKEN env var or configure .bruin.yml")
-con = duckdb.connect(f"md:epa-air-quality?motherduck_token={token}")
-con.execute("CREATE SCHEMA IF NOT EXISTS raw")
-con.execute("DROP TABLE IF EXISTS raw.epa_combined")
-con.execute("CREATE TABLE raw.epa_combined AS SELECT * FROM combined")
-print(f"Written {len(combined):,} rows to MotherDuck raw.epa_combined")
-con.close()
+bruin_yml = os.path.join(os.path.dirname(__file__), "..", "..", "..", ".bruin.yml")
+with open(bruin_yml) as f:
+    config = yaml.safe_load(f)
+
+bq_conns = config.get("environments", {}).get("default", {}).get("connections", {}).get("google_cloud_platform", [])
+if not bq_conns:
+    raise KeyError("BigQuery connection not found in .bruin.yml")
+
+bq_config = bq_conns[0]
+project_id = bq_config["project_id"]
+creds_file = bq_config["service_account_file"]
+
+credentials = service_account.Credentials.from_service_account_file(creds_file)
+client = bigquery.Client(project=project_id, credentials=credentials)
+
+client.create_dataset(f"{project_id}.raw", exists_ok=True)
+
+table_id = f"{project_id}.raw.epa_combined"
+job_config = bigquery.LoadJobConfig(write_disposition="WRITE_TRUNCATE")
+job = client.load_table_from_dataframe(combined, table_id, job_config=job_config)
+job.result()
+print(f"Written {len(combined):,} rows to BigQuery {table_id}")

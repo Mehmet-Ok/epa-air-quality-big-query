@@ -1,8 +1,8 @@
 /* @bruin
 
 name: marts.mart_state_comparison
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   State-level air quality analysis table comparing each US state's pollution performance against national averages for EPA criteria pollutants (2019-2023).
 
@@ -34,14 +34,14 @@ depends:
 
 columns:
   - name: state_name
-    type: VARCHAR
+    type: STRING
     description: |
       Official US state name (e.g., 'California', 'Texas'). All 50 states plus DC and territories
       with EPA monitoring sites included. Used for geographic filtering and reporting breakdowns.
     checks:
       - name: not_null
   - name: pollutant
-    type: VARCHAR
+    type: STRING
     description: |
       EPA criteria pollutant identifier standardized to short codes. One of five major air quality
       indicators regulated under the Clean Air Act: PM2.5 (fine particulate matter), Ozone (ground-level),
@@ -56,14 +56,14 @@ columns:
           - NO2
           - SO2
   - name: year
-    type: INTEGER
+    type: INT64
     description: |
       Calendar year of measurements (2019-2023 range). Represents the annual EPA AQS reporting period.
       Used for temporal trend analysis and year-over-year state performance comparisons.
     checks:
       - name: not_null
   - name: avg_mean_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       State-level arithmetic mean of all monitoring sites' annual average concentrations within the state.
       Represents the typical air quality across the state for the given pollutant-year. Units vary by
@@ -72,7 +72,7 @@ columns:
       - name: not_null
       - name: non_negative
   - name: max_mean_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Highest annual average concentration recorded at any monitoring site within the state for the
       given pollutant-year. Identifies pollution hotspots and worst-case air quality conditions within
@@ -81,7 +81,7 @@ columns:
       - name: not_null
       - name: non_negative
   - name: site_count
-    type: BIGINT
+    type: INT64
     description: |
       Number of EPA monitoring sites reporting valid annual data within the state for the specific
       pollutant-year combination. Indicates data reliability and geographic coverage density.
@@ -90,7 +90,7 @@ columns:
       - name: not_null
       - name: positive
   - name: national_avg
-    type: DOUBLE
+    type: FLOAT64
     description: |
       National arithmetic mean concentration for the same pollutant-year combination across all US
       monitoring sites. Baseline metric for comparative analysis enabling identification of states
@@ -99,13 +99,13 @@ columns:
       - name: not_null
       - name: non_negative
   - name: pct_above_national
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Percentage deviation of state average from national average ((state_avg - national_avg) / national_avg * 100).
       Positive values indicate above-national pollution levels, negative values indicate below-national levels.
       Key metric for identifying environmental leaders and laggards among states.
   - name: state_rank
-    type: BIGINT
+    type: INT64
     description: |
       State ranking within each pollutant-year combination ordered by avg_mean_value (1 = highest pollution,
       50+ = lowest pollution). Enables easy identification of most and least polluted states for each

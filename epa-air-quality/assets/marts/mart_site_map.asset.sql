@@ -1,8 +1,8 @@
 /* @bruin
 
 name: marts.mart_site_map
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   Geographic mart that joins pollutant rankings with monitoring site coordinates
   for map visualizations. Returns the top-ranked sites per pollutant and year
@@ -69,7 +69,7 @@ depends:
 
 columns:
   - name: site_id
-    type: VARCHAR
+    type: STRING
     description: |
       Foreign key reference to core.dim_site. EPA monitoring site identifier in composite format 'state_county_site'
       using standardized EPA codes (e.g., '06_037_1103' for Los Angeles County). Essential for joining geographic
@@ -78,7 +78,7 @@ columns:
     checks:
       - name: not_null
   - name: state_name
-    type: VARCHAR
+    type: STRING
     description: |
       Official US state name as recorded in EPA AQS data (includes all 50 states plus DC and territories).
       Critical for state-level map filtering, choropleth visualizations, and regulatory compliance reporting.
@@ -87,7 +87,7 @@ columns:
     checks:
       - name: not_null
   - name: county_name
-    type: VARCHAR
+    type: STRING
     description: |
       County or equivalent administrative subdivision name within the state where the monitoring site is located.
       Essential for local air quality assessments and metropolitan area analysis in map visualizations.
@@ -95,7 +95,7 @@ columns:
       Used for sub-state clustering and local regulatory compliance reporting. Can be null for special
       monitoring locations or federal territories.
   - name: pollutant
-    type: VARCHAR
+    type: STRING
     description: |
       Standardized EPA criteria pollutant identifier (PM2.5, Ozone, CO, NO2, SO2). These five pollutants represent
       the major air quality indicators regulated under the Clean Air Act due to their significant public health impacts.
@@ -111,7 +111,7 @@ columns:
           - NO2
           - SO2
   - name: year
-    type: INTEGER
+    type: INT64
     description: |
       Calendar year of the air quality measurement (2019-2023 coverage). Critical for temporal analysis
       and time-series map animations showing pollution trends over time. Used for year-over-year comparison
@@ -126,7 +126,7 @@ columns:
           - 2022
           - 2023
   - name: mean_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Annual arithmetic mean pollutant concentration in standardized units, rounded to 4 decimal places.
       This is the primary metric used for color-coding map points and determining visual symbology intensity.
@@ -137,7 +137,7 @@ columns:
       - name: not_null
       - name: non_negative
   - name: unit
-    type: VARCHAR
+    type: STRING
     description: |
       Standardized EPA unit of measurement for the concentration value. Critical for proper interpretation
       of map visualizations and concentration comparisons. 'Micrograms/cubic meter (LC)' for particulate
@@ -146,7 +146,7 @@ columns:
     checks:
       - name: not_null
   - name: national_rank
-    type: BIGINT
+    type: INT64
     description: |
       Dense rank of the monitoring site within all US sites for the specific pollutant-year combination,
       ordered by descending concentration (rank 1 = highest concentration = worst air quality nationally).
@@ -157,7 +157,7 @@ columns:
       - name: not_null
       - name: positive
   - name: state_rank
-    type: BIGINT
+    type: INT64
     description: |
       Dense rank of the monitoring site within its state for the specific pollutant-year combination,
       ordered by descending concentration (rank 1 = highest concentration = worst state-level air quality).
@@ -167,7 +167,7 @@ columns:
       - name: not_null
       - name: positive
   - name: latitude
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Monitoring site latitude in decimal degrees using WGS84 datum (North American standard).
       Essential for map point placement and spatial analysis calculations. Values range approximately
@@ -179,7 +179,7 @@ columns:
       - name: not_null
       - name: non_negative
   - name: longitude
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Monitoring site longitude in decimal degrees using WGS84 datum. All values are negative representing
       western hemisphere locations (-67°W to -180°W covering continental US, Alaska, Hawaii, and territories).

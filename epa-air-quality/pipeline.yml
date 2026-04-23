@@ -4,4 +4,4 @@ start_date: "2019-01-01"
 catchup: false
 
 default_connections:
-    motherduck: "motherduck-default"
+    google_cloud_platform: "bigquery-default"

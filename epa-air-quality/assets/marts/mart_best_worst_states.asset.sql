@@ -1,8 +1,8 @@
 /* @bruin
 
 name: marts.mart_best_worst_states
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   Pre-aggregated best/worst state labels per pollutant for KPI cards and overview tables.
   Each row is a state+pollutant with 2019 and 2023 averages, 5-year % change, and a
@@ -27,35 +27,35 @@ depends:
 
 columns:
   - name: pollutant
-    type: varchar
+    type: STRING
     description: Normalized pollutant short name
     checks:
       - name: not_null
 
   - name: state_name
-    type: varchar
+    type: STRING
     description: US state name
     checks:
       - name: not_null
 
   - name: avg_2019
-    type: double
+    type: FLOAT64
     description: State average concentration in 2019
 
   - name: avg_2023
-    type: double
+    type: FLOAT64
     description: State average concentration in 2023
 
   - name: pct_change_5yr
-    type: double
+    type: FLOAT64
     description: 5-year % change from 2019 to 2023 (negative = improved)
 
   - name: site_count_2023
-    type: integer
+    type: INT64
     description: Number of monitoring sites in 2023
 
   - name: category
-    type: varchar
+    type: STRING
     description: |
       One of: most_improved, most_worsened, cleanest_2023, most_polluted_2023
     checks:

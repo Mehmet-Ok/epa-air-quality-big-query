@@ -1,8 +1,8 @@
 /* @bruin
 
 name: marts.mart_site_timeseries
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   Site-level annual time series for all EPA monitoring sites, enabling trend analysis
   and year-over-year comparisons at the individual site level (2019–2023).
@@ -28,23 +28,23 @@ depends:
 
 columns:
   - name: site_id
-    type: varchar
+    type: STRING
     description: EPA monitoring site identifier (state_county_site)
     checks:
       - name: not_null
 
   - name: state_name
-    type: varchar
+    type: STRING
     description: US state name
     checks:
       - name: not_null
 
   - name: county_name
-    type: varchar
+    type: STRING
     description: County name
 
   - name: pollutant
-    type: varchar
+    type: STRING
     description: Normalized pollutant short name
     checks:
       - name: not_null
@@ -52,32 +52,32 @@ columns:
         value: ["PM2.5", "Ozone", "CO", "NO2", "SO2"]
 
   - name: year
-    type: integer
+    type: INT64
     description: Measurement year
     checks:
       - name: not_null
 
   - name: mean_value
-    type: double
+    type: FLOAT64
     description: Annual mean concentration at this site
     checks:
       - name: not_null
       - name: non_negative
 
   - name: unit
-    type: varchar
+    type: STRING
     description: Unit of measure
 
   - name: yoy_change_pct
-    type: double
+    type: FLOAT64
     description: Year-over-year % change at this site (NULL for 2019)
 
   - name: national_avg
-    type: double
+    type: FLOAT64
     description: National average for the same pollutant+year
 
   - name: pct_vs_national
-    type: double
+    type: FLOAT64
     description: How far this site is above/below national avg (%)
 
 @bruin */

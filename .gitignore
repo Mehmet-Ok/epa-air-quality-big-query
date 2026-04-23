@@ -5,3 +5,5 @@ __pycache__/
 logs/queries
 epa-air-quality/data/
 *.db
+
+.bruin.yml

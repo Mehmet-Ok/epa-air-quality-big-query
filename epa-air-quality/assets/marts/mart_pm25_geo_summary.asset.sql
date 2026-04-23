@@ -1,8 +1,8 @@
 /* @bruin
 
 name: marts.mart_pm25_geo_summary
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   Dashboard-ready PM2.5 geography summary table for state and county views.
   Each row represents one geography-year combination with average site-level
@@ -38,7 +38,7 @@ depends:
 
 columns:
   - name: pollutant
-    type: varchar
+    type: STRING
     description: Fixed pollutant label for this mart
     checks:
       - name: not_null
@@ -46,7 +46,7 @@ columns:
         value: ["PM2.5"]
 
   - name: geography_level
-    type: varchar
+    type: STRING
     description: Summary grain used by the dashboard
     checks:
       - name: not_null
@@ -54,23 +54,23 @@ columns:
         value: ["state", "county"]
 
   - name: geography_name
-    type: varchar
+    type: STRING
     description: Display-friendly geography label for the selected level
     checks:
       - name: not_null
 
   - name: state_name
-    type: varchar
+    type: STRING
     description: State name for the row
     checks:
       - name: not_null
 
   - name: county_name
-    type: varchar
+    type: STRING
     description: County name when geography_level = county, else null
 
   - name: year
-    type: integer
+    type: INT64
     description: Calendar year of the PM2.5 summary
     checks:
       - name: not_null
@@ -84,35 +84,35 @@ columns:
       - name: not_null
 
   - name: avg_mean_value
-    type: double
+    type: FLOAT64
     description: Average site-level PM2.5 concentration for the geography-year
     checks:
       - name: not_null
       - name: non_negative
 
   - name: max_site_value
-    type: double
+    type: FLOAT64
     description: Highest site-level PM2.5 concentration inside the geography-year
     checks:
       - name: not_null
       - name: non_negative
 
   - name: site_count
-    type: integer
+    type: INT64
     description: Number of distinct monitoring sites in the geography-year
     checks:
       - name: not_null
       - name: positive
 
   - name: geography_rank
-    type: bigint
+    type: INT64
     description: Rank within geography_level and year by avg_mean_value descending
     checks:
       - name: not_null
       - name: positive
 
   - name: unit
-    type: varchar
+    type: STRING
     description: EPA unit of measure for PM2.5 concentrations
     checks:
       - name: not_null
@@ -139,7 +139,7 @@ state_summary AS (
         'state'                  AS geography_level,
         state_name               AS geography_name,
         state_name,
-        CAST(NULL AS VARCHAR)    AS county_name,
+        CAST(NULL AS STRING)     AS county_name,
         year,
         ROUND(AVG(mean_value), 4) AS avg_mean_value,
         ROUND(MAX(mean_value), 4) AS max_site_value,

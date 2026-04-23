@@ -1,8 +1,8 @@
 /* @bruin
 
 name: core.dim_site
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   EPA Air Quality System (AQS) monitoring site dimension table containing unique geographic and administrative metadata for air quality monitoring stations across the United States (2019-2023 period).
 
@@ -38,7 +38,7 @@ depends:
 
 columns:
   - name: site_id
-    type: VARCHAR
+    type: STRING
     description: |
       Composite primary key constructed as 'state_county_site' using EPA standardized location codes.
       Format: zero-padded 2-digit state code + underscore + 3-digit county code + underscore + 4-digit site number
@@ -49,7 +49,7 @@ columns:
       - name: not_null
       - name: unique
   - name: state_name
-    type: VARCHAR
+    type: STRING
     description: |
       Official US state name as recorded in EPA AQS data (e.g., 'California', 'Texas', 'New York').
       Includes all 50 states plus District of Columbia and US territories with active monitoring sites.
@@ -58,14 +58,14 @@ columns:
     checks:
       - name: not_null
   - name: county_name
-    type: VARCHAR
+    type: STRING
     description: |
       County or equivalent administrative subdivision name within the state where the monitoring site is located.
       Essential for local air quality assessments, county-level regulatory compliance reporting under the Clean Air Act,
       and identifying non-attainment areas. May include parishes (Louisiana), boroughs (Alaska), or special districts
       depending on state administrative structure. Used extensively in mart tables for sub-state geographic analysis.
   - name: site_num
-    type: VARCHAR
+    type: STRING
     description: |
       EPA monitoring site number as a 4-digit, zero-padded string (e.g., '0023', '1103').
       Unique within each state-county combination and represents the specific monitoring station location.
@@ -73,7 +73,7 @@ columns:
       of long-term air quality changes at specific geographic points. Does not change when monitoring
       equipment is upgraded or replaced at the same location.
   - name: latitude
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Monitoring site latitude in decimal degrees using WGS84 datum (North American standard).
       Used for spatial analysis, distance calculations, and geographic visualization of air quality data.
@@ -81,7 +81,7 @@ columns:
       Derived using most recent non-null coordinates per site to handle equipment relocations while
       preserving spatial analysis capability. May be null for sites with incomplete EPA geographic metadata.
   - name: longitude
-    type: DOUBLE
+    type: FLOAT64
     description: |-
       Monitoring site longitude in decimal degrees using WGS84 datum. All values are negative representing
       western hemisphere locations (-67°W to -180°W covering continental US, Alaska, Hawaii, and territories).

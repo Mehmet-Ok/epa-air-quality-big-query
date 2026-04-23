@@ -1,8 +1,8 @@
 /* @bruin
 
 name: marts.mart_aqi_annual_trends
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   National-level annual air quality trends summary for the five major EPA criteria pollutants (PM2.5, Ozone, CO, NO2, SO2) from 2019-2023.
 
@@ -31,7 +31,7 @@ depends:
 
 columns:
   - name: pollutant
-    type: VARCHAR
+    type: STRING
     description: |
       Standardized pollutant identifier (PM2.5, Ozone, CO, NO2, SO2). These represent the five major criteria air pollutants
       regulated under the Clean Air Act. Normalized from verbose EPA parameter names to enable consistent analysis and reporting
@@ -46,7 +46,7 @@ columns:
           - NO2
           - SO2
   - name: year
-    type: INTEGER
+    type: INT64
     description: |
       Calendar year of the aggregated measurements (2019-2023 coverage). Represents the EPA AQS annual reporting period.
       Used as the temporal dimension for trend analysis and year-over-year comparison calculations.
@@ -60,7 +60,7 @@ columns:
           - 2022
           - 2023
   - name: avg_mean_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       National arithmetic mean of site-level annual concentration averages, rounded to 4 decimal places. Computed by averaging
       the mean_value from all EPA monitoring sites for the given pollutant-year combination. Units vary by pollutant:
@@ -70,7 +70,7 @@ columns:
       - name: not_null
       - name: non_negative
   - name: median_mean_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       National median of site-level annual concentration averages, rounded to 4 decimal places. Provides a measure of central
       tendency less sensitive to outlier monitoring sites than the arithmetic mean. Useful for understanding typical air quality
@@ -79,7 +79,7 @@ columns:
       - name: not_null
       - name: non_negative
   - name: p10_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       10th percentile of site-level annual concentration averages, rounded to 4 decimal places. Represents the concentration
       level below which 10% of monitoring sites fall, effectively indicating the cleanest air quality conditions across the
@@ -88,7 +88,7 @@ columns:
       - name: not_null
       - name: non_negative
   - name: p90_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       90th percentile of site-level annual concentration averages, rounded to 4 decimal places. Represents the concentration
       level above which only 10% of monitoring sites exceed, effectively indicating areas with the highest pollution burden.
@@ -97,7 +97,7 @@ columns:
       - name: not_null
       - name: non_negative
   - name: site_count
-    type: BIGINT
+    type: INT64
     description: |
       Total number of distinct EPA AQS monitoring sites contributing data for the pollutant-year combination. Indicates the
       statistical robustness of the national aggregates - higher site counts generally provide more reliable trend indicators.
@@ -107,7 +107,7 @@ columns:
       - name: not_null
       - name: positive
   - name: yoy_change_pct
-    type: DOUBLE
+    type: FLOAT64
     description: |-
       Year-over-year percentage change in the national average concentration (avg_mean_value), rounded to 2 decimal places.
       Calculated as ((current_year - previous_year) / previous_year) * 100. NULL for the first year of each pollutant (2019)
@@ -120,10 +120,10 @@ WITH base AS (
     SELECT
         pollutant,
         year,
-        AVG(mean_value)                          AS avg_mean_value,
-        MEDIAN(mean_value)                       AS median_mean_value,
-        PERCENTILE_CONT(0.10) WITHIN GROUP (ORDER BY mean_value) AS p10_value,
-        PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY mean_value) AS p90_value,
+        AVG(mean_value)                                        AS avg_mean_value,
+        APPROX_QUANTILES(mean_value, 100)[OFFSET(50)]          AS median_mean_value,
+        APPROX_QUANTILES(mean_value, 100)[OFFSET(10)]          AS p10_value,
+        APPROX_QUANTILES(mean_value, 100)[OFFSET(90)]          AS p90_value,
         COUNT(DISTINCT site_id)                  AS site_count
     FROM core.fct_measurements
     GROUP BY pollutant, year

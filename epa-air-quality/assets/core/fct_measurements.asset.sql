@@ -1,8 +1,8 @@
 /* @bruin
 
 name: core.fct_measurements
-type: duckdb.sql
-connection: motherduck-default
+type: bq.sql
+connection: bigquery-default
 description: |
   Central fact table containing aggregated EPA Air Quality System (AQS) measurements for the five major criteria pollutants monitored across the United States from 2019-2023.
 
@@ -30,7 +30,7 @@ depends:
 
 columns:
   - name: measurement_id
-    type: VARCHAR
+    type: STRING
     description: |
       Surrogate primary key constructed as site_id || '__' || pollutant || '__' || year.
       Unique identifier ensuring one record per monitoring site-pollutant-year combination.
@@ -39,7 +39,7 @@ columns:
       - name: not_null
       - name: unique
   - name: site_id
-    type: VARCHAR
+    type: STRING
     description: |
       Foreign key reference to core.dim_site. Composite identifier in format 'state_county_site'
       using EPA standardized codes (e.g., '06_037_1103' for Los Angeles). Links to geographic
@@ -47,7 +47,7 @@ columns:
     checks:
       - name: not_null
   - name: pollutant
-    type: VARCHAR
+    type: STRING
     description: |
       Standardized pollutant identifier for the five major criteria air pollutants regulated
       under the Clean Air Act. Normalized from verbose EPA parameter names to short codes
@@ -62,14 +62,14 @@ columns:
           - NO2
           - SO2
   - name: year
-    type: INTEGER
+    type: INT64
     description: |
       Calendar year of the measurement (2019-2023 range). Represents the annual reporting
       period for EPA AQS data. Used for temporal trend analysis and year-over-year comparisons.
     checks:
       - name: not_null
   - name: mean_value
-    type: DOUBLE
+    type: FLOAT64
     description: |
       Annual arithmetic mean concentration averaged across all monitoring instruments (POCs)
       at the site for the given pollutant-year combination. Represents the primary air quality
@@ -79,13 +79,13 @@ columns:
       - name: not_null
       - name: non_negative
   - name: unit
-    type: VARCHAR
+    type: STRING
     description: |
       Unit of measurement for the concentration value. Standardized EPA units:
       'Micrograms/cubic meter (LC)' for PM2.5, 'Parts per million' for gaseous pollutants.
       Critical for proper interpretation and comparison of concentration levels across pollutants.
   - name: parameter_name
-    type: VARCHAR
+    type: STRING
     description: |-
       Original EPA parameter name from source data (e.g., 'PM2.5 - Local Conditions',
       'Carbon monoxide'). Preserved for traceability back to EPA AQS official parameter
@@ -95,7 +95,7 @@ columns:
 
 -- Aggregate to one row per site+pollutant+year (average across POC/observation periods)
 SELECT
-    site_id || '__' || pollutant || '__' || CAST(year AS VARCHAR) AS measurement_id,
+    site_id || '__' || pollutant || '__' || CAST(year AS STRING) AS measurement_id,
     site_id,
     pollutant,
     MAX(parameter_name)          AS parameter_name,
