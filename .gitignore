@@ -7,3 +7,4 @@ epa-air-quality/data/
 *.db
 
 .bruin.yml
+credentials/

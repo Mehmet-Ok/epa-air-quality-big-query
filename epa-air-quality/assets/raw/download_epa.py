@@ -5,6 +5,7 @@ type: python
 @bruin"""
 
 import io
+import json
 import os
 import time
 import zipfile
@@ -102,10 +103,40 @@ if not bq_conns:
 
 bq_config = bq_conns[0]
 project_id = bq_config["project_id"]
-creds_file = bq_config["service_account_file"]
 
-credentials = service_account.Credentials.from_service_account_file(creds_file)
-client = bigquery.Client(project=project_id, credentials=credentials)
+
+def build_bigquery_client(connection_config, default_project_id, repo_root):
+    if connection_config.get("use_application_default_credentials"):
+        return bigquery.Client(project=default_project_id)
+
+    service_account_json = connection_config.get("service_account_json")
+    if service_account_json:
+        credentials = service_account.Credentials.from_service_account_info(json.loads(service_account_json))
+        return bigquery.Client(project=default_project_id, credentials=credentials)
+
+    creds_file = connection_config.get("service_account_file")
+    if not creds_file:
+        raise KeyError("BigQuery connection must define ADC, service_account_json, or service_account_file")
+
+    candidate_paths = [creds_file]
+    if not os.path.isabs(creds_file):
+        candidate_paths.append(os.path.abspath(os.path.join(repo_root, creds_file)))
+
+    creds_basename = os.path.basename(creds_file)
+    candidate_paths.append(os.path.join(repo_root, "credentials", creds_basename))
+
+    for candidate in candidate_paths:
+        if candidate and os.path.exists(candidate):
+            credentials = service_account.Credentials.from_service_account_file(candidate)
+            return bigquery.Client(project=default_project_id, credentials=credentials)
+
+    raise FileNotFoundError(
+        "BigQuery service account file was not found. "
+        "Set a valid relative/absolute path in .bruin.yml or enable use_application_default_credentials."
+    )
+
+
+client = build_bigquery_client(bq_config, project_id, os.path.dirname(bruin_yml))
 
 client.create_dataset(f"{project_id}.raw", exists_ok=True)
 
